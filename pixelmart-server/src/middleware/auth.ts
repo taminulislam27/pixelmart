@@ -1,6 +1,8 @@
 import { NextFunction, Request, Response } from "express";
 import { createRemoteJWKSet, jwtVerify } from "jose";
+import { ObjectId } from "mongodb";
 import { env } from "../config/env";
+import { getDb } from "../config/db";
 import { HttpError } from "./errorHandler";
 
 export type Role = "admin" | "seller" | "buyer";
@@ -31,11 +33,19 @@ export async function verifyToken(req: Request, _res: Response, next: NextFuncti
       issuer: env.authIssuer || undefined,
     });
 
-    // TODO (Phase 1): also load the user from MongoDB and reject blocked accounts (403).
+    // Re-read role/status from the DB so a block or role change takes effect immediately,
+    // even while the user still holds an unexpired token.
+    const id = String(payload.sub);
+    const dbUser = ObjectId.isValid(id)
+      ? await (await getDb()).collection("user").findOne({ _id: new ObjectId(id) })
+      : null;
+    if (!dbUser) throw new HttpError(401, "User not found");
+    if (dbUser.status === "blocked") throw new HttpError(403, "Account blocked");
+
     req.user = {
-      id: String(payload.sub),
-      email: String(payload.email ?? ""),
-      role: (payload.role as Role) ?? "buyer",
+      id,
+      email: String(dbUser.email ?? ""),
+      role: (dbUser.role as Role) ?? "buyer",
     };
     next();
   } catch (err) {

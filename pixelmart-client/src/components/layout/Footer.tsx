@@ -74,7 +74,7 @@ export default function Footer() {
               <MapPin size={15} /> Dhaka, Bangladesh
             </li>
           </ul>
-          <div className="mt-4 flex gap-3">
+          <div className="mt-4 flex flex-wrap items-center gap-2">
             <a
               href="https://x.com"
               aria-label="PixelMart on X"
@@ -82,6 +82,22 @@ export default function Footer() {
             >
               <XLogo className="h-4 w-4" />
             </a>
+            {[
+              { href: "https://github.com", label: "GitHub" },
+              { href: "https://www.linkedin.com", label: "LinkedIn" },
+              { href: "https://www.facebook.com", label: "Facebook" },
+            ].map((s) => (
+              <a
+                key={s.label}
+                href={s.href}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`PixelMart on ${s.label}`}
+                className="rounded-lg border border-line px-2.5 py-1.5 text-xs font-medium hover:bg-paper"
+              >
+                {s.label}
+              </a>
+            ))}
           </div>
         </div>
       </div>

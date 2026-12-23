@@ -1,5 +1,6 @@
 import { MongoClient, Db } from "mongodb";
 import { env } from "./env";
+import { createIndexes } from "./indexes";
 
 // Cache the client across warm serverless invocations (Vercel).
 let client: MongoClient | null = null;
@@ -11,5 +12,7 @@ export async function getDb(): Promise<Db> {
   client = new MongoClient(env.mongoUri);
   await client.connect();
   db = client.db(env.mongoDb);
+  // Idempotent; runs once per server instance.
+  createIndexes(db).catch((e) => console.error("Index creation failed:", e.message));
   return db;
 }

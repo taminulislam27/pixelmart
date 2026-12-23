@@ -2,12 +2,16 @@
   "name": "pixelmart-server",
   "version": "0.1.0",
   "private": true,
-  "main": "dist/server.js",
+  "main": "dist/src/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
-    "start": "node dist/server.js",
-    "typecheck": "tsc --noEmit"
+    "start": "node dist/src/server.js",
+    "typecheck": "tsc --noEmit",
+    "make-admin": "tsx scripts/make-admin.ts",
+    "remove-admin": "tsx scripts/remove-admin.ts",
+    "seed": "tsx scripts/seed.ts",
+    "seed-demo-users": "tsx scripts/seed-demo-users.ts"
   },
   "dependencies": {
     "cookie-parser": "^1.4.7",

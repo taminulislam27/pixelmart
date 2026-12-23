@@ -1,0 +1,11 @@
+PixelMart — Sample Digital Product
+====================================
+
+This dummy file is generated for examination and demo purposes.
+
+In production, every purchased product file is stored privately
+(Supabase Storage, private bucket) and delivered to the buyer through
+a short-lived signed download link that is issued by the Express
+server only after payment verification.
+
+Thank you for buying on PixelMart!

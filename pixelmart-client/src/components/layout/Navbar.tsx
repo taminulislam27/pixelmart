@@ -1,22 +1,51 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { Menu, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Menu, X, ShoppingCart } from "lucide-react";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
 import Logo from "./Logo";
+import { useSession, signOut } from "@/lib/auth-client";
+import { getCartIds, cartEvent } from "@/lib/cart";
+import { invalidateWishlist } from "@/lib/wishlist";
 
-// TODO (Phase 1): replace with Better Auth session + role from useSession()
-type SessionUser = { name: string; role: "admin" | "seller" | "buyer" } | null;
-const user: SessionUser = null;
-
-const links = [
+const baseLinks = [
   { href: "/", label: "Home" },
   { href: "/products", label: "Explore Products" },
-  { href: "/become-a-seller", label: "Become a Seller" },
 ];
 
 export default function Navbar() {
   const [open, setOpen] = useState(false);
+  const router = useRouter();
+  const { data: session, isPending } = useSession();
+  const user = session?.user ?? null;
+  const role = (user as { role?: string } | null)?.role ?? "buyer";
+  const links = [
+    ...baseLinks,
+    ...(role === "buyer" ? [{ href: "/become-a-seller", label: "Become a Seller" }] : []),
+  ];
+  const dashboardHref = "/dashboard"; // server redirect resolves the fresh role each time
+  const [cartCount, setCartCount] = useState(0);
+
+  useEffect(() => {
+    const update = () => setCartCount(getCartIds().length);
+    update();
+    window.addEventListener(cartEvent, update);
+    window.addEventListener("storage", update);
+    return () => {
+      window.removeEventListener(cartEvent, update);
+      window.removeEventListener("storage", update);
+    };
+  }, []);
+
+  async function handleLogout() {
+    await signOut();
+    invalidateWishlist();
+    setOpen(false);
+    router.push("/");
+    router.refresh();
+  }
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-paper/90 backdrop-blur">
@@ -37,12 +66,25 @@ export default function Navbar() {
         </ul>
 
         <div className="hidden items-center gap-3 md:flex">
-          {user ? (
+          <Link href="/cart" aria-label="Cart" className="relative rounded-lg border border-line bg-card p-2 hover:bg-paper-2">
+            <ShoppingCart size={17} />
+            {cartCount > 0 && (
+              <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold">
+                {cartCount}
+              </span>
+            )}
+          </Link>
+          {isPending ? (
+            <span className="h-9 w-28" aria-hidden />
+          ) : user ? (
             <>
-              <Link href={`/dashboard/${user.role}`} className="btn-outline text-sm">
+              {user.image && (
+                <Image src={user.image} alt={user.name} width={32} height={32} className="h-8 w-8 rounded-full border border-line object-cover" unoptimized />
+              )}
+              <Link href={dashboardHref} className="btn-outline text-sm">
                 Dashboard
               </Link>
-              <button className="btn-primary text-sm">Logout</button>
+              <button onClick={handleLogout} className="btn-primary text-sm">Logout</button>
             </>
           ) : (
             <>
@@ -80,14 +122,30 @@ export default function Navbar() {
                 </Link>
               </li>
             ))}
+            <li>
+              <Link href="/cart" onClick={() => setOpen(false)} className="block rounded-lg px-3 py-2 text-sm font-medium hover:bg-paper-2">
+                Cart{cartCount > 0 ? ` (${cartCount})` : ""}
+              </Link>
+            </li>
           </ul>
           <div className="flex gap-3">
-            <Link href="/login" className="btn-outline flex-1 text-center text-sm">
-              Login
-            </Link>
-            <Link href="/register" className="btn-primary flex-1 text-center text-sm">
-              Register
-            </Link>
+            {user ? (
+              <>
+                <Link href={dashboardHref} onClick={() => setOpen(false)} className="btn-outline flex-1 text-center text-sm">
+                  Dashboard
+                </Link>
+                <button onClick={handleLogout} className="btn-primary flex-1 text-sm">Logout</button>
+              </>
+            ) : (
+              <>
+                <Link href="/login" onClick={() => setOpen(false)} className="btn-outline flex-1 text-center text-sm">
+                  Login
+                </Link>
+                <Link href="/register" onClick={() => setOpen(false)} className="btn-primary flex-1 text-center text-sm">
+                  Register
+                </Link>
+              </>
+            )}
           </div>
         </div>
       )}
