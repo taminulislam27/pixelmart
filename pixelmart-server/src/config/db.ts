@@ -9,7 +9,13 @@ let db: Db | null = null;
 export async function getDb(): Promise<Db> {
   if (db) return db;
   if (!env.mongoUri) throw new Error("MONGODB_URI is not set");
-  client = new MongoClient(env.mongoUri);
+  // Serverless-tuned: fail fast (10s) instead of hanging up to the driver-default
+  // 30s server-selection timeout inside a Vercel function budget.
+  client = new MongoClient(env.mongoUri, {
+    serverSelectionTimeoutMS: 10_000,
+    connectTimeoutMS: 10_000,
+    maxPoolSize: 10,
+  });
   await client.connect();
   db = client.db(env.mongoDb);
   // Idempotent; runs once per server instance.

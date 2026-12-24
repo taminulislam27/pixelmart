@@ -32,6 +32,16 @@ export const auth = betterAuth({
 
   emailAndPassword: { enabled: true, minPasswordLength: 6 },
 
+  session: {
+    // Signed session cookie cache: server components (requireSession in layouts)
+    // usually resolve the session from the cookie instead of a MongoDB round-trip
+    // per navigation — cold serverless instances were timing out on that lookup.
+    // Role/blocked enforcement still happens per-request in the Express API,
+    // which re-reads the user from MongoDB, so a stale cache (≤5 min) cannot
+    // grant API access the DB would deny.
+    cookieCache: { enabled: true, maxAge: 60 * 5 },
+  },
+
   socialProviders: {
     google: {
       clientId: process.env.GOOGLE_CLIENT_ID ?? "",
