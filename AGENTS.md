@@ -1,9 +1,11 @@
 # PixelMart — agent notes
 
-Two independent npm packages; **no root `package.json`/workspace** — run `npm install` and every script inside each package separately.
+Two independent npm packages; **no root `package.json`/workspace** (a stray root `package-lock.json` is tracked — ignore it). Run `npm install` and every script inside each package separately.
 
 - `pixelmart-client/` — Next.js 16.5.3 (App Router, React 19) storefront + auth + dashboards. `@/*` → `src/*`.
-- `pixelmart-server/` — Express 5 + TypeScript REST API (`src/app.ts` is the app; `src/server.ts` listens locally, `api/index.ts` exports the app for Vercel — see `vercel.json`).
+- `pixelmart-server/` — Express 5 + TypeScript REST API (`src/app.ts` is the app; `src/server.ts` listens locally, `api/index.ts` exports it for Vercel — see `vercel.json`).
+
+Feature inventory lives in each package's `README.md` — trust those over memory, but verify env/script claims against code (they drift).
 
 ## Commands
 
@@ -17,25 +19,32 @@ npm run build
 # pixelmart-server/
 npm run dev                    # tsx watch src/server.ts, PORT default 5000
 npm run typecheck              # tsc --noEmit
-npm run build && npm start     # start needs dist/ first
+npm run build && npm start     # start needs dist/ first (main: dist/src/server.js)
 npm run seed                   # demo data (see Data)
+npm run seed-demo-users        # needs client running at APP_URL (default http://localhost:3000)
 npm run make-admin -- you@example.com    # user must already be registered
 npm run remove-admin -- you@example.com  # refuses to remove the last admin
 ```
 
-There are **no tests and no CI workflows** — verify with lint + typecheck (and build) in the package you touched.
+There are **no tests**. Verify with lint + typecheck + build in the package you touched (client build needs env vars present — see CI dummy env in `pixelmart-client/.github/workflows/ci.yml`). Each package has such a `ci.yml`, but see Git below: in the root repo they are inert files, not running CI.
+
+## Git — three overlapping repos (read before committing)
+
+- **Root repo** (`pixelmart/`, branch `main`, remote `github.com/taminulislam27/pixelmart`) tracks the files of *both* packages. This is the only repo with a remote.
+- **Nested repos** `pixelmart-client/.git` and `pixelmart-server/.git` also exist, track the same files independently, and (verified Dec 2026) have **no remotes**. `git status`/`commit` run inside a package dir targets the nested repo, *not* the root — a commit there never reaches the remote.
+- Before any commit/push, run `git remote -v` and `git status` in the exact directory you intend, and commit in the root repo when publishing. Never assume one repo's status reflects the others.
 
 ## Env wiring (both apps share one MongoDB)
 
-- No `.env.example` exists in either package despite what the READMEs say. Create `pixelmart-client/.env.local` / `pixelmart-server/.env` from the keys used in code.
-- Client keys: `NEXT_PUBLIC_API_URL` (default `http://localhost:5000`), `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_IMGBB_KEY`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `MONGODB_URI`, `MONGODB_DB`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
-- Server keys (all in `src/config/env.ts`): `PORT`, `NODE_ENV`, `MONGODB_URI`, `MONGODB_DB` (default `pixelmart`), `CLIENT_URL` (exact CORS origin, default `http://localhost:3000`), `BETTER_AUTH_JWKS_URL`, `BETTER_AUTH_ISSUER`.
-- Both must point at the **same** `MONGODB_URI`/`MONGODB_DB`: Better Auth (in the client) owns the `user`/`session` collections; Express reads `user` directly. Local values: `BETTER_AUTH_JWKS_URL=http://localhost:3000/api/auth/jwks`, `BETTER_AUTH_ISSUER=http://localhost:3000`.
+- `.env.example` exists in both packages: copy to `pixelmart-client/.env.local` / `pixelmart-server/.env` and fill in. Server keys are centralised in `src/config/env.ts`; client keys are used in `src/lib/{auth,db,api,public-api}.ts`.
+- Both must point at the **same** `MONGODB_URI`/`MONGODB_DB`: Better Auth (in the client) owns the `user`/`session` collections; Express reads `user` directly. Local server values: `BETTER_AUTH_JWKS_URL=http://localhost:3000/api/auth/jwks`, `BETTER_AUTH_ISSUER=http://localhost:3000`, `CLIENT_URL=http://localhost:3000` (single exact CORS origin).
+- Not in `env.ts`: `PUBLIC_API_URL` is read directly in server `src/utils/sslcommerz.ts` (builds gateway callback URLs — must be the tunnel/live URL locally); `APP_URL` is script-only (`seed-demo-users`).
+- Optional-but-degrading keys: without `SSLC_*` payments return 503, without `SUPABASE_*` file storage returns 503 (`storageConfigured()`), without `GEMINI_API_KEY` AI recommendations fall back to catalogue matching.
 - Public client pages fetch Express server-side (`src/lib/public-api.ts`, `cache: "no-store"`) — the API must be running or pages throw.
 
 ## Auth — don't reinvent it
 
-Flow: client Better Auth (JWT plugin, 15-min tokens, `src/lib/auth.ts`) → `authClient.token()` (`src/lib/auth-client.ts`) → `Authorization: Bearer …` → Express `verifyToken` (`src/middleware/auth.ts`) verifies via JWKS (`jose`), then **re-reads role/status from MongoDB on every request**. Block/role changes apply immediately; never trust role/id from body, params, or token payload (except `sub`).
+Flow: client Better Auth (JWT plugin, 15-min tokens, `src/lib/auth.ts`) → `authClient.token()` (`src/lib/auth-client.ts`) → `Authorization: Bearer …` → Express `verifyToken` (`src/middleware/auth.ts`) verifies via JWKS (`jose`), then **re-reads role/status from MongoDB on every request**. Block/role changes apply immediately; never trust role/id from body, params, or token payload (except `sub`) — even though the JWT payload carries a role claim, the server ignores it.
 
 - `role`/`status` are `input: false` Better Auth fields — clients can never set them at sign-up; only DB/scripts change them. Blocked users also can't start a session (hook in `src/lib/auth.ts`).
 - Client split: `src/lib/api.ts` = authenticated calls (attaches Bearer token); `src/lib/public-api.ts` = unauthenticated server fetchers (throws `NotFoundError` on 404 — catch it to call `notFound()`).
@@ -43,19 +52,17 @@ Flow: client Better Auth (JWT plugin, 15-min tokens, `src/lib/auth.ts`) → `aut
 
 ## Data / server conventions
 
-- Modules live in `pixelmart-server/src/modules/<name>/<name>.routes.ts`; logic-heavy ones get a `.service.ts` (products). Shared plumbing: `src/config/{env,db,indexes}.ts`, `src/middleware/{auth,errorHandler}.ts`. `getDb()` caches one client and creates indexes once per instance (`indexes.ts`).
+- Modules live in `pixelmart-server/src/modules/<name>/<name>.routes.ts`; logic-heavy ones get a `.service.ts` (products). Shared plumbing: `src/config/{env,db,indexes}.ts`, `src/middleware/{auth,errorHandler}.ts`. `getDb()` caches one client (survives warm serverless invocations) and creates indexes once per instance (`indexes.ts`).
 - Responses: `{ success: true, data, pagination? }`; errors `{ success: false, message }` — `throw new HttpError(status, msg)` from async handlers (Express 5 forwards them).
 - Public product queries return **approved products only** and filter/sort on the denormalised `finalPrice` (= discount price if present), `ratingAvg`, `totalSales` — writers must maintain these fields. `PUBLIC_PROJECTION` strips `fileKey`/`rejectionReason`; never send private fields to clients.
 - In `products.routes.ts`, fixed paths (`/featured`, `/trending`, `/recent`) are registered **before** `/:id` — keep that order.
 - `npm run seed` is safe to re-run: it deletes only `{ seed: true }` docs first. Seeded users have no credentials and cannot log in; seeded products have placeholder `fileKey`s.
+- Demo accounts (quick login on `/login`, passwords in client `src/lib/demo.ts`): `admin@` / `seller@` / `buyer@pixelmart.com`. Create/refresh with server `npm run seed-demo-users`, which signs up via the *running client's* Better Auth API then promotes roles in MongoDB.
 
-## Current state (Assignment 10 build, Dec 2026)
+## Payments / storage gotchas
 
-- Full marketplace implemented on top of the Phase 1–2 base: buyer/seller/admin dashboards (role layouts in `src/app/dashboard/<role>/layout.tsx` + `DashboardShell`), cart + checkout, SSLCommerz payments (`src/utils/sslcommerz.ts`, callbacks at `/api/payments/sslcommerz/*` verifying via gateway `val_id`), Supabase private storage signed upload/download (`src/utils/storage.ts`, `src/modules/downloads`), Gemini AI recommendations (`src/modules/ai`, catalogue fallback), reviews CRUD, seller applications + verification, coupons (embedded in a platform-config doc in `categories`), wishlist (embedded on `user`), comparison, update notifications (order-item `productUpdatedAt` vs current).
-- Demo accounts (quick login on `/login`, see `src/lib/demo.ts` client): `admin@pixelmart.com` / `seller@pixelmart.com` / `buyer@pixelmart.com`. Create/refresh with server `npm run seed-demo-users` (needs client `APP_URL`).
-- Each package is now its own git repo (`main`): client 26 commits, server 23 (check `git log --oneline`) — remotes were pending user-provided GitHub URLs at last update; verify with `git remote -v` inside each package before pushing (do NOT use the parent home-dir repo remote).
-- Known gotcha fixed Dec 2026: `SUPABASE_URL` may be pasted with a `/rest/v1` suffix — `env.ts` strips it; Supabase signed URLs are relative to `/storage/v1` (see `utils/storage.ts` `toAbsolute`). Local `.env` files must provide `PUBLIC_API_URL` (tunnel/live URL) for SSLCommerz callbacks.
-- Still absent: real payment merchant account (sandbox only), automated payouts (reporting only, per brief). Client README claims shadcn/ui but there is no `components.json`; components are hand-built.
+- SSLCommerz is sandbox-only until a real merchant is configured (`SSLC_IS_LIVE`); callbacks at `/api/payments/sslcommerz/*` are verified server-side via gateway `val_id` — don't trust the browser redirect. Payouts are reporting-only (no automated payouts).
+- Supabase: only storage *keys* are stored in MongoDB; uploads/downloads use short-lived signed URLs to the private bucket (`src/utils/storage.ts`). `SUPABASE_URL` pasted with a `/rest/v1` suffix is stripped in `env.ts`; signed URLs come back relative to `/storage/v1` — see `toAbsolute` in `storage.ts` before "fixing" URL building.
 
 ## Next.js 16 / styling quirks
 
@@ -63,7 +70,3 @@ Flow: client Better Auth (JWT plugin, 15-min tokens, `src/lib/auth.ts`) → `aut
 - Middleware is now **Proxy**: `src/proxy.ts`, not `middleware.ts`. Route `params`/`searchParams` are Promises — `await` them.
 - Tailwind v4 is CSS-first: no PostCSS/Tailwind config; `@import "tailwindcss"` + `@theme inline` in `src/app/globals.css`, wired via the Turbopack rule in `next.config.ts`. Don't add a `tailwind.config.*`.
 - Design system is the "Studio Paper" tokens at the top of `globals.css`: one tangerine accent, **ink text on accent** (white fails contrast), serif (`Fraunces`) for headings only, identical heading/button/card styles everywhere.
-
-## Git warning
-
-This folder is **not its own git repo** — the git toplevel is `C:\Users\Moni` (home directory, branch `main` with no commits yet), so `git status` here lists the entire home directory. Scope git commands to this folder explicitly and never stage broadly from here.
