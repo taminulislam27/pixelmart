@@ -65,6 +65,9 @@ export async function verifyToken(req: Request, _res: Response, next: NextFuncti
     next();
   } catch (err) {
     if (err instanceof HttpError) return next(err);
+    // Log the reason (never the token itself): issuer/JWKS misconfiguration on the
+    // server shows up here as e.g. unexpected "iss" claim or a JWKS fetch failure.
+    console.error("verifyToken rejected token:", (err as Error)?.message ?? err);
     const expired = (err as { code?: string }).code === "ERR_JWT_EXPIRED";
     next(new HttpError(401, expired ? "Token expired" : "Invalid token"));
   }
