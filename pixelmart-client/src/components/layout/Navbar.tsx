@@ -7,7 +7,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import Logo from "./Logo";
 import { useSession, signOut } from "@/lib/auth-client";
-import { getCartIds, cartEvent } from "@/lib/cart";
+import { getCartIds, cartEvent, clearCart } from "@/lib/cart";
 import { invalidateWishlist } from "@/lib/wishlist";
 
 const baseLinks = [
@@ -41,6 +41,7 @@ export default function Navbar() {
 
   async function handleLogout() {
     await signOut();
+    clearCart(); // don't leak this buyer's cart to the next user on this browser
     invalidateWishlist();
     setOpen(false);
     router.push("/");

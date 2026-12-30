@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { ShoppingCart, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { useSession } from "@/lib/auth-client";
-import { addToCart, setCart } from "@/lib/cart";
+import { addToCart } from "@/lib/cart";
 
 export default function BuyBox({ productId }: { productId: string }) {
   const router = useRouter();
@@ -31,7 +31,8 @@ export default function BuyBox({ productId }: { productId: string }) {
 
   const buyNow = () => {
     if (!guard()) return;
-    setCart([productId]);
+    // Preserve existing cart items — Buy Now adds this item and checks out with everything.
+    addToCart(productId);
     router.push("/checkout");
   };
 
