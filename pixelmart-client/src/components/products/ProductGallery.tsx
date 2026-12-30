@@ -14,7 +14,7 @@ export default function ProductGallery({ images, name }: { images: string[]; nam
         <div className="mt-3 grid grid-cols-4 gap-3">
           {images.map((src, i) => (
             <button
-              key={src}
+              key={`${src}-${i}`}
               onClick={() => setActive(i)}
               aria-label={`Show image ${i + 1}`}
               aria-current={i === active}
