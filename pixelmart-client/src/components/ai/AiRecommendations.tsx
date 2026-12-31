@@ -14,10 +14,7 @@ interface Rec extends Product {
   reason: string;
 }
 
-/**
- * AI recommendations UI. With `productId` it auto-loads "similar products";
- * without, it asks for a free-text query. The API key lives only on the server.
- */
+
 export default function AiRecommendations({ productId }: { productId?: string }) {
   const [query, setQuery] = useState("");
   const [recs, setRecs] = useState<Rec[]>([]);
