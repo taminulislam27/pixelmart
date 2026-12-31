@@ -4,10 +4,7 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search } from "lucide-react";
 
-/**
- * Reusable search. Submits to /products?search=...
- * With `keepFilters`, existing filters/sort stay in the URL and the page resets to 1.
- */
+
 export default function SearchBar({
   defaultValue = "",
   placeholder = "Search templates, UI kits, creators, tools...",
