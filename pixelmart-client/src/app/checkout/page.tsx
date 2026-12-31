@@ -86,8 +86,6 @@ export default function CheckoutPage() {
           body: JSON.stringify({ productIds: getCartIds(), couponCode: coupon }),
         }
       );
-      // Cart is only cleared after a *paid* confirmation (payment result page),
-      // so failed/cancelled attempts keep the buyer's items.
       if (r.data.free || !r.data.paymentUrl) {
         toast.success("Order completed — downloads unlocked!");
         router.push(`/payment/success?tran_id=${encodeURIComponent(r.data.tranId)}`);
