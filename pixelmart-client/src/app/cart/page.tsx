@@ -32,7 +32,6 @@ export default function CartPage() {
       )
     );
     const found = results.filter(Boolean) as Product[];
-    // Prune items that disappeared (deleted/unapproved/blocked seller) so checkout can't deadlock on them.
     if (found.length !== ids.length) {
       setCart(found.map((p) => p._id));
       toast.warning("Some cart items are no longer available and were removed.");
