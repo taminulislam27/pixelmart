@@ -39,7 +39,6 @@ function LoginForm() {
     router.refresh();
   }
 
-  /** One-click demo login for examination (accounts listed in lib/demo.ts). */
   async function quickLogin(email: string, password: string) {
     const { error } = await signIn.email({ email, password });
     if (error) return toast.error("Demo account is not available in this database yet");
