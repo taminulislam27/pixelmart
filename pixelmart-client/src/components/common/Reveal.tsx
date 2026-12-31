@@ -2,7 +2,6 @@
 
 import { motion } from "motion/react";
 
-/** Subtle fade-up when a section scrolls into view (plays once). */
 export default function Reveal({
   children,
   delay = 0,
