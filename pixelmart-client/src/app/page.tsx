@@ -10,7 +10,6 @@ export default async function HomePage() {
     getCategories(), getFeatured(), getTrending(8), getCreators(), getLatestReviews(4), getRecent(4),
   ]);
 
-  // One product per category so the hero previews different asset types.
   const seen = new Set<string>();
   const samples = [...trending, ...featured].filter((p) => !seen.has(p.category) && seen.add(p.category));
 
