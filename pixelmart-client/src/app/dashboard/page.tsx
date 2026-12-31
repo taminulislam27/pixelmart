@@ -5,10 +5,6 @@ import { useRouter } from "next/navigation";
 import { useSession } from "@/lib/auth-client";
 import type { Role } from "@/lib/session";
 
-// Sends each user to their own dashboard. Client-side on purpose: a server
-// redirect here surfaced as an error-boundary crash on Vercel when the
-// session/DB lookup hiccuped right after login (cold start). The role
-// layouts still enforce access server-side via requireSession(role).
 export default function DashboardIndex() {
   const { data: session, isPending } = useSession();
   const router = useRouter();
